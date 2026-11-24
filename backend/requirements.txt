@@ -1,0 +1,31 @@
+# API REST
+fastapi
+uvicorn[standard]
+python-multipart
+
+# Base de datos
+sqlalchemy
+psycopg[binary]
+alembic
+
+# Validación y configuración
+pydantic
+pydantic-settings
+python-dotenv
+email-validator
+
+# Seguridad y autenticación
+pyjwt
+pwdlib[argon2]
+
+# Integraciones WhatsApp y n8n
+httpx
+tenacity
+
+# Pruebas automatizadas
+pytest
+pytest-asyncio
+pytest-cov
+
+# Calidad de código
+ruff
