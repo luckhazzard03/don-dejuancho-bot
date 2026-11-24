@@ -1,0 +1,79 @@
+# ==========================================
+# DON DEJUANCHO BOT - GITIGNORE
+# ==========================================
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+.python-version
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.crt
+
+# PostgreSQL
+postgres_data/
+pgdata/
+backups/
+*.dump
+*.backup
+*.sql.gz
+
+# Docker
+docker-compose.override.yml
+docker-data/
+
+# n8n
+.n8n/
+n8n_data/
+n8n_credentials/
+n8n/credentials/
+
+# Logs
+logs/
+*.log
+
+# Testing y cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Calidad de código
+.ruff_cache/
+.mypy_cache/
+
+# Visual Studio Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# Archivos temporales
+*.tmp
+*.swp
+*.bak
+
+# Windows y macOS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Documentación local de Obsidian
+.obsidian/
