@@ -278,3 +278,27 @@ class OrderService:
             self._uow.commit()
 
             return order
+
+    def get_order(
+        self,
+        restaurant_id: UUID,
+        order_id: UUID,
+    ) -> Order:
+        with self._uow:
+            return self._get_order(restaurant_id, order_id)
+
+    def list_orders(
+        self,
+        restaurant_id: UUID,
+        *,
+        status: OrderStatus | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[Order]:
+        with self._uow:
+            return self._uow.orders.list_by_restaurant(
+                restaurant_id,
+                status=status,
+                limit=limit,
+                offset=offset,
+            )

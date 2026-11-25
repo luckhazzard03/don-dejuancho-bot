@@ -203,3 +203,18 @@ class NotificationService:
             self._uow.commit()
 
             return count
+
+    def get_notification(
+        self,
+        restaurant_id: UUID,
+        notification_id: UUID,
+    ) -> NotificationDelivery:
+        with self._uow:
+            notification = self._uow.events.get_notification(
+                restaurant_id, notification_id
+            )
+
+            if notification is None:
+                raise NotFoundError("Notificacion", notification_id)
+
+            return notification

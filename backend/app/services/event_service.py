@@ -272,3 +272,16 @@ class EventService:
             self._uow.commit()
 
             return count
+
+    def get_automation_event(
+        self,
+        restaurant_id: UUID,
+        event_id: UUID,
+    ) -> AutomationEvent:
+        with self._uow:
+            event = self._uow.events.get_automation(restaurant_id, event_id)
+
+            if event is None:
+                raise NotFoundError("Evento", event_id)
+
+            return event
