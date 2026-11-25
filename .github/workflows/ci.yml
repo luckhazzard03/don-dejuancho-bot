@@ -1,0 +1,65 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+
+    env:
+      APP_ENV: development
+      APP_DEBUG: "false"
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5434"
+      POSTGRES_DB: juancho_test
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_password
+      JWT_SECRET_KEY: ci_jwt_test_key_012345678901234567890
+      INTERNAL_API_TOKEN: ci_internal_test_token_012345678901234567890
+      N8N_BASE_URL: http://localhost:5679
+      N8N_WEBHOOK_TOKEN: ci_webhook_test_token_012345678901234567890
+      N8N_ENCRYPTION_KEY: ci_encryption_test_key_012345678901234567890
+      WHATSAPP_VERIFY_TOKEN: ci_whatsapp_test_token_012345678901234567890
+      BUSINESS_NAME: Comidas Rapidas Don Dejuancho
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.lock.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.lock.txt
+
+      - name: Validate dependencies
+        run: python -m pip check
+
+      - name: Ruff lint
+        run: python -m ruff check app tests
+
+      - name: Ruff format
+        run: python -m ruff format --check app tests
+
+      - name: Compile Python
+        run: python -m compileall -q app tests
+
+      - name: Run unit tests
+        run: python -m pytest tests/unit/ -q
