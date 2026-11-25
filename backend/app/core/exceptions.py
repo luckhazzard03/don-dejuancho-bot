@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from app.domain.exceptions import (
@@ -64,13 +65,15 @@ class BusinessExceptionHandler:
 
         return JSONResponse(
             status_code=status_code,
-            content={
-                "error": {
-                    "code": exception.code,
-                    "message": message,
-                    "details": details,
+            content=jsonable_encoder(
+                {
+                    "error": {
+                        "code": exception.code,
+                        "message": message,
+                        "details": details,
+                    }
                 }
-            },
+            ),
             headers=headers,
         )
 

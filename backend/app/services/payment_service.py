@@ -413,3 +413,34 @@ class PaymentService:
             self._uow.commit()
 
             return payment.get_refund(refund_id)
+
+    def get_payment(
+        self,
+        restaurant_id: UUID,
+        payment_id: UUID,
+    ) -> Payment:
+        with self._uow:
+            payment = self._uow.payments.get_by_id(restaurant_id, payment_id)
+            if payment is None:
+                raise NotFoundError("Pago", payment_id)
+            return payment
+
+    def list_order_payments(
+        self,
+        restaurant_id: UUID,
+        order_id: UUID,
+    ) -> list[Payment]:
+        with self._uow:
+            order = self._uow.orders.get_by_id(restaurant_id, order_id)
+            if order is None:
+                raise NotFoundError("Pedido", order_id)
+
+            return self._uow.payments.list_by_order(restaurant_id, order_id)
+
+    def list_refunds(
+        self,
+        restaurant_id: UUID,
+        payment_id: UUID,
+    ) -> list[PaymentRefund]:
+        payment = self.get_payment(restaurant_id, payment_id)
+        return list(payment.refunds)

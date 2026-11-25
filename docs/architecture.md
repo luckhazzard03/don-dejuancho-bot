@@ -55,3 +55,25 @@ Pendientes:
 - Confirmaciones de entrega y lectura.
 - Validacion de concurrencia y transacciones reales.
 - Politicas comerciales de descuentos y domicilios.
+
+## Fase 14 - API REST
+
+- Autenticacion JWT y validacion de usuarios activos.
+- Control de acceso RBAC por permisos.
+- Esquemas Pydantic para solicitudes y respuestas.
+- Endpoints de categorias, productos y modificadores.
+- Gestion de clientes y direcciones.
+- Gestion de carritos, pedidos, pagos y devoluciones.
+- Administracion de conversaciones y atencion humana.
+- Consulta de eventos y notificaciones.
+- Serializacion JSON de excepciones con UUID.
+- 59 operaciones REST implementadas.
+- 1866 pruebas unitarias aprobadas.
+- Ruff y compilacion aprobados.
+
+Pendientes:
+- Validacion contra PostgreSQL real.
+- Configuracion de tarifas de domicilio.
+- Politica de cancelacion de pedidos pagados.
+- Integracion WhatsApp y n8n.
+- Procesamiento asincrono y despliegue.

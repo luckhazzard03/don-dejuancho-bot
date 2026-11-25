@@ -347,3 +347,54 @@ class ConversationService:
             self._uow.commit()
 
             return count
+
+    def get_conversation(
+        self,
+        restaurant_id: UUID,
+        conversation_id: UUID,
+    ) -> ConversationSession:
+        with self._uow:
+            return self.get_in_transaction(restaurant_id, conversation_id)
+
+    def list_conversations(
+        self,
+        restaurant_id: UUID,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[ConversationSession]:
+        with self._uow:
+            return self._uow.conversations.list_by_restaurant(
+                restaurant_id,
+                limit=limit,
+                offset=offset,
+            )
+
+    def staff_handoff(
+        self,
+        restaurant_id: UUID,
+        conversation_id: UUID,
+        user_id: UUID,
+    ) -> ConversationSession:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.CONVERSATION_HANDOFF,
+            )
+
+            conversation = self.get_in_transaction(
+                restaurant_id,
+                conversation_id,
+                for_update=True,
+            )
+
+            if conversation.requires_human:
+                return conversation
+
+            conversation.request_human_support()
+
+            self._uow.conversations.update(conversation)
+            self._uow.commit()
+
+            return conversation
