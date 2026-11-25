@@ -8,6 +8,8 @@ from app.db.session import (
     DatabaseManager,
     get_database_manager,
 )
+from app.db.unit_of_work import SQLAlchemyUnitOfWork
+from app.domain.interfaces.unit_of_work import UnitOfWork
 
 DatabaseManagerDep = Annotated[
     DatabaseManager,
@@ -36,4 +38,16 @@ def get_db(
 DatabaseSessionDep = Annotated[
     Session,
     Depends(get_db),
+]
+
+
+def get_unit_of_work(
+    manager: DatabaseManagerDep,
+) -> UnitOfWork:
+    return SQLAlchemyUnitOfWork(manager.create_session)
+
+
+UnitOfWorkDep = Annotated[
+    UnitOfWork,
+    Depends(get_unit_of_work),
 ]
