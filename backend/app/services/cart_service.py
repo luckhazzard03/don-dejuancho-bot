@@ -38,39 +38,32 @@ class CartService:
 
         customer.ensure_active()
 
-    def get_or_create(
-        self,
-        restaurant_id: UUID,
-        customer_id: UUID,
-    ) -> Cart:
+    def get_or_create(self, restaurant_id: UUID, customer_id: UUID) -> Cart:
         with self._uow:
-            self._ensure_customer(restaurant_id, customer_id)
-
-            cart = self._uow.carts.get_active_by_customer(
-                restaurant_id,
-                customer_id,
-                for_update=True,
-            )
-
-            if cart is not None:
-                if not cart.is_expired():
-                    return cart
-
-                cart.expire()
-                self._uow.carts.update(cart)
-
-            cart = Cart(
-                id=uuid4(),
-                restaurant_id=restaurant_id,
-                customer_id=customer_id,
-                expires_at=datetime.now(UTC)
-                + timedelta(hours=self.CART_DURATION_HOURS),
-            )
-
-            self._uow.carts.add(cart)
+            result = self.get_or_create_in_transaction(restaurant_id, customer_id)
             self._uow.commit()
+            return result
 
-            return cart
+    def get_or_create_in_transaction(
+        self, restaurant_id: UUID, customer_id: UUID
+    ) -> Cart:
+        self._ensure_customer(restaurant_id, customer_id)
+        cart = self._uow.carts.get_active_by_customer(
+            restaurant_id, customer_id, for_update=True
+        )
+        if cart is not None:
+            if not cart.is_expired():
+                return cart
+            cart.expire()
+            self._uow.carts.update(cart)
+        cart = Cart(
+            id=uuid4(),
+            restaurant_id=restaurant_id,
+            customer_id=customer_id,
+            expires_at=datetime.now(UTC) + timedelta(hours=self.CART_DURATION_HOURS),
+        )
+        self._uow.carts.add(cart)
+        return cart
 
     def get_in_transaction(
         self,
@@ -118,37 +111,43 @@ class CartService:
         notes: str | None = None,
     ) -> Cart:
         with self._uow:
-            cart = self.get_in_transaction(
+            result = self.add_product_in_transaction(
                 restaurant_id,
                 customer_id,
                 cart_id,
-                for_update=True,
-            )
-
-            cart.ensure_active()
-
-            product = self._uow.products.get_by_id(restaurant_id, product_id)
-
-            if product is None:
-                raise NotFoundError("Producto", product_id)
-
-            modifiers = self._modifiers.validate_in_transaction(
-                restaurant_id,
                 product_id,
+                quantity,
                 selections,
+                notes,
             )
-
-            cart.add_product(
-                product=product,
-                quantity=quantity,
-                modifiers=modifiers,
-                notes=notes,
-            )
-
-            self._uow.carts.update(cart)
             self._uow.commit()
+            return result
 
-            return cart
+    def add_product_in_transaction(
+        self,
+        restaurant_id: UUID,
+        customer_id: UUID,
+        cart_id: UUID,
+        product_id: UUID,
+        quantity: int = 1,
+        selections: tuple[tuple[UUID, int], ...] = (),
+        notes: str | None = None,
+    ) -> Cart:
+        cart = self.get_in_transaction(
+            restaurant_id, customer_id, cart_id, for_update=True
+        )
+        cart.ensure_active()
+        product = self._uow.products.get_by_id(restaurant_id, product_id)
+        if product is None:
+            raise NotFoundError("Producto", product_id)
+        modifiers = self._modifiers.validate_in_transaction(
+            restaurant_id, product_id, selections
+        )
+        cart.add_product(
+            product=product, quantity=quantity, modifiers=modifiers, notes=notes
+        )
+        self._uow.carts.update(cart)
+        return cart
 
     def change_quantity(
         self,
@@ -174,47 +173,40 @@ class CartService:
             return cart
 
     def remove_item(
-        self,
-        restaurant_id: UUID,
-        customer_id: UUID,
-        cart_id: UUID,
-        item_id: UUID,
+        self, restaurant_id: UUID, customer_id: UUID, cart_id: UUID, item_id: UUID
     ) -> Cart:
         with self._uow:
-            cart = self.get_in_transaction(
-                restaurant_id,
-                customer_id,
-                cart_id,
-                for_update=True,
+            result = self.remove_item_in_transaction(
+                restaurant_id, customer_id, cart_id, item_id
             )
-
-            cart.remove_item(item_id)
-
-            self._uow.carts.update(cart)
             self._uow.commit()
+            return result
 
-            return cart
-
-    def clear(
-        self,
-        restaurant_id: UUID,
-        customer_id: UUID,
-        cart_id: UUID,
+    def remove_item_in_transaction(
+        self, restaurant_id: UUID, customer_id: UUID, cart_id: UUID, item_id: UUID
     ) -> Cart:
+        cart = self.get_in_transaction(
+            restaurant_id, customer_id, cart_id, for_update=True
+        )
+        cart.remove_item(item_id)
+        self._uow.carts.update(cart)
+        return cart
+
+    def clear(self, restaurant_id: UUID, customer_id: UUID, cart_id: UUID) -> Cart:
         with self._uow:
-            cart = self.get_in_transaction(
-                restaurant_id,
-                customer_id,
-                cart_id,
-                for_update=True,
-            )
-
-            cart.clear()
-
-            self._uow.carts.update(cart)
+            result = self.clear_in_transaction(restaurant_id, customer_id, cart_id)
             self._uow.commit()
+            return result
 
-            return cart
+    def clear_in_transaction(
+        self, restaurant_id: UUID, customer_id: UUID, cart_id: UUID
+    ) -> Cart:
+        cart = self.get_in_transaction(
+            restaurant_id, customer_id, cart_id, for_update=True
+        )
+        cart.clear()
+        self._uow.carts.update(cart)
+        return cart
 
     def cancel(
         self,

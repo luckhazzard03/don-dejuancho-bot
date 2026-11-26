@@ -103,10 +103,17 @@ class PaymentService:
         restaurant_id: UUID,
     ) -> list[PaymentMethod]:
         with self._uow:
-            return self._uow.payments.list_payment_methods(
-                restaurant_id,
-                active_only=True,
-            )
+            result = self.list_methods_in_transaction(restaurant_id)
+            return result
+
+    def list_methods_in_transaction(
+        self,
+        restaurant_id: UUID,
+    ) -> list[PaymentMethod]:
+        return self._uow.payments.list_payment_methods(
+            restaurant_id,
+            active_only=True,
+        )
 
     def register_payment(
         self,

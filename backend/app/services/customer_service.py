@@ -93,6 +93,24 @@ class CustomerService:
 
             return customer
 
+    def get_or_create_in_transaction(
+        self, restaurant_id: UUID, phone: str, full_name: str | None = None
+    ) -> Customer:
+        normalized_phone = PhoneNumber(phone)
+        self._ensure_restaurant(restaurant_id)
+        customer = self._uow.customers.get_by_phone(restaurant_id, normalized_phone)
+        if customer is not None:
+            customer.ensure_active()
+            return customer
+        customer = Customer(
+            id=uuid4(),
+            restaurant_id=restaurant_id,
+            phone=normalized_phone,
+            full_name=full_name,
+        )
+        self._uow.customers.add(customer)
+        return customer
+
     def update_name(
         self,
         restaurant_id: UUID,

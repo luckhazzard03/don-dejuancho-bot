@@ -15,3 +15,5 @@ class NotificationType(StrEnum):
     PAYMENT_REJECTED = "payment_rejected"
     KITCHEN_TICKET = "kitchen_ticket"
     HUMAN_SUPPORT = "human_support"
+    REFUND_REQUESTED = "refund_requested"
+    REFUND_CONFIRMED = "refund_confirmed"
