@@ -3,8 +3,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.security import (
     APIKeyHeader,
-    HTTPAuthorizationCredentials,
-    HTTPBearer,
+    OAuth2PasswordBearer,
 )
 
 from app.core.authentication import (
@@ -21,7 +20,8 @@ from app.core.security import (
 from app.domain.enums.permission import Permission
 from app.domain.exceptions import AuthenticationError
 
-bearer_scheme = HTTPBearer(
+bearer_scheme = OAuth2PasswordBearer(
+    tokenUrl="api/v1/auth/token",
     scheme_name="StaffBearer",
     description="Token JWT de empleados autorizados.",
     auto_error=False,
@@ -51,7 +51,7 @@ InternalAuthenticatorDep = Annotated[
 ]
 
 BearerCredentialsDep = Annotated[
-    HTTPAuthorizationCredentials | None,
+    str | None,
     Depends(bearer_scheme),
 ]
 
@@ -68,15 +68,10 @@ def get_token_claims(
 ) -> TokenClaims:
     """Valida las credenciales JWT de la solicitud."""
 
-    if (
-        len(request.headers.getlist("authorization")) != 1
-        or credentials is None
-        or credentials.scheme.lower() != "bearer"
-        or not credentials.credentials
-    ):
+    if len(request.headers.getlist("authorization")) != 1 or not credentials:
         raise AuthenticationError("Credenciales de acceso invalidas.")
 
-    return token_manager.decode_access_token(credentials.credentials)
+    return token_manager.decode_access_token(credentials)
 
 
 TokenClaimsDep = Annotated[
