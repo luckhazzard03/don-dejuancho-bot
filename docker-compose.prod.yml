@@ -1,0 +1,23 @@
+services:
+  backend:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  event-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
+  outbox-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
+  n8n:
+    environment:
+      N8N_SECURE_COOKIE: "true"
+      N8N_PROTOCOL: https
+      N8N_HOST: ${N8N_PUBLIC_HOST:-localhost}

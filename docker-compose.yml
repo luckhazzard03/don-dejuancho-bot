@@ -1,0 +1,110 @@
+name: don-dejuancho-bot
+
+x-backend: &backend-common
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: don-dejuancho-backend:local
+  env_file:
+    - .env
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    N8N_BASE_URL: http://n8n:5678
+  networks:
+    - juancho_network
+  init: true
+  stop_grace_period: 60s
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - juancho_network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  migrate:
+    <<: *backend-common
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    <<: *backend-common
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  event-worker:
+    <<: *backend-common
+    command: ["python", "-m", "app.workers.cli", "events"]
+    profiles: ["workers"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  outbox-worker:
+    <<: *backend-common
+    command: ["python", "-m", "app.workers.cli", "outbox"]
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  n8n:
+    image: n8nio/n8n:${N8N_IMAGE_TAG:?Required}
+    profiles: ["automation"]
+    restart: unless-stopped
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Required}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      GENERIC_TIMEZONE: America/Bogota
+      TZ: America/Bogota
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: none
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - juancho_network
+
+networks:
+  juancho_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  n8n_data:
