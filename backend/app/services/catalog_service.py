@@ -23,21 +23,21 @@ class CatalogService:
         restaurant.ensure_active()
 
     def list_categories(
-        self,
-        restaurant_id: UUID,
-        *,
-        limit: int = 100,
-        offset: int = 0,
+        self, restaurant_id: UUID, *, limit: int = 100, offset: int = 0
     ) -> list[Category]:
         with self._uow:
-            self._ensure_restaurant(restaurant_id)
-
-            return self._uow.categories.list_by_restaurant(
-                restaurant_id,
-                active_only=True,
-                limit=limit,
-                offset=offset,
+            result = self.list_categories_in_transaction(
+                restaurant_id, limit=limit, offset=offset
             )
+            return result
+
+    def list_categories_in_transaction(
+        self, restaurant_id: UUID, *, limit: int = 100, offset: int = 0
+    ) -> list[Category]:
+        self._ensure_restaurant(restaurant_id)
+        return self._uow.categories.list_by_restaurant(
+            restaurant_id, active_only=True, limit=limit, offset=offset
+        )
 
     def list_products(
         self,
@@ -48,51 +48,44 @@ class CatalogService:
         offset: int = 0,
     ) -> list[Product]:
         with self._uow:
-            self._ensure_restaurant(restaurant_id)
-
-            category = self._uow.categories.get_by_id(
-                restaurant_id,
-                category_id,
+            result = self.list_products_in_transaction(
+                restaurant_id, category_id, limit=limit, offset=offset
             )
+            return result
 
-            if category is None or not category.active:
-                raise NotFoundError("Categoria", category_id)
-
-            return self._uow.products.list_by_category(
-                restaurant_id,
-                category_id,
-                sellable_only=True,
-                limit=limit,
-                offset=offset,
-            )
-
-    def get_product(
+    def list_products_in_transaction(
         self,
         restaurant_id: UUID,
-        product_id: UUID,
-    ) -> Product:
+        category_id: UUID,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[Product]:
+        self._ensure_restaurant(restaurant_id)
+        category = self._uow.categories.get_by_id(restaurant_id, category_id)
+        if category is None or not category.active:
+            raise NotFoundError("Categoria", category_id)
+        return self._uow.products.list_by_category(
+            restaurant_id, category_id, sellable_only=True, limit=limit, offset=offset
+        )
+
+    def get_product(self, restaurant_id: UUID, product_id: UUID) -> Product:
         with self._uow:
-            self._ensure_restaurant(restaurant_id)
+            result = self.get_product_in_transaction(restaurant_id, product_id)
+            return result
 
-            product = self._uow.products.get_by_id(
-                restaurant_id,
-                product_id,
-            )
-
-            if product is None:
-                raise NotFoundError("Producto", product_id)
-
-            product.ensure_sellable()
-
-            category = self._uow.categories.get_by_id(
-                restaurant_id,
-                product.category_id,
-            )
-
-            if category is None or not category.active:
-                raise NotFoundError("Categoria", product.category_id)
-
-            return product
+    def get_product_in_transaction(
+        self, restaurant_id: UUID, product_id: UUID
+    ) -> Product:
+        self._ensure_restaurant(restaurant_id)
+        product = self._uow.products.get_by_id(restaurant_id, product_id)
+        if product is None:
+            raise NotFoundError("Producto", product_id)
+        product.ensure_sellable()
+        category = self._uow.categories.get_by_id(restaurant_id, product.category_id)
+        if category is None or not category.active:
+            raise NotFoundError("Categoria", product.category_id)
+        return product
 
     def search_products(
         self,

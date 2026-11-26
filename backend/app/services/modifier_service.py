@@ -52,32 +52,30 @@ class ModifierService:
             raise NotFoundError("Categoria", product.category_id)
 
     def list_options(
-        self,
-        restaurant_id: UUID,
-        product_id: UUID,
+        self, restaurant_id: UUID, product_id: UUID
     ) -> list[ModifierOptionGroup]:
         with self._uow:
-            self._ensure_product(restaurant_id, product_id)
+            result = self.list_options_in_transaction(restaurant_id, product_id)
+            return result
 
-            groups = self._uow.modifiers.list_groups_by_product(
-                restaurant_id,
-                product_id,
-                active_only=True,
+    def list_options_in_transaction(
+        self, restaurant_id: UUID, product_id: UUID
+    ) -> list[ModifierOptionGroup]:
+        self._ensure_product(restaurant_id, product_id)
+        groups = self._uow.modifiers.list_groups_by_product(
+            restaurant_id, product_id, active_only=True
+        )
+        return [
+            ModifierOptionGroup(
+                group=group,
+                modifiers=tuple(
+                    self._uow.modifiers.list_modifiers_by_group(
+                        restaurant_id, group.id, selectable_only=True
+                    )
+                ),
             )
-
-            return [
-                ModifierOptionGroup(
-                    group=group,
-                    modifiers=tuple(
-                        self._uow.modifiers.list_modifiers_by_group(
-                            restaurant_id,
-                            group.id,
-                            selectable_only=True,
-                        )
-                    ),
-                )
-                for group in groups
-            ]
+            for group in groups
+        ]
 
     def validate_selection(
         self,
