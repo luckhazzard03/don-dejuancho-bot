@@ -412,5 +412,8 @@ def test_security_schemes_in_openapi(client):
 
     schemes = response.json()["components"]["securitySchemes"]
 
-    assert schemes["StaffBearer"]["scheme"] == "bearer"
+    assert schemes["StaffBearer"]["type"] == "oauth2"
+    assert (
+        schemes["StaffBearer"]["flows"]["password"]["tokenUrl"] == "api/v1/auth/token"
+    )
     assert schemes["InternalServiceToken"]["name"] == "X-Internal-Token"
