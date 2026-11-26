@@ -5,6 +5,11 @@ from app.domain.interfaces.notification_gateway import (
     NotificationGateway,
 )
 from app.domain.interfaces.unit_of_work import UnitOfWork
+from app.integrations.exceptions import (
+    IntegrationDisabledError,
+    ProviderRejectedError,
+    ProviderUnavailableError,
+)
 from app.services.notification_service import NotificationService
 
 logger = logging.getLogger(__name__)
@@ -52,6 +57,37 @@ class OutboxWorker:
 
                 if not isinstance(provider_id, str) or not provider_id.strip():
                     raise ValueError("Identificador externo invalido.")
+
+            except ProviderUnavailableError:
+                logger.warning(
+                    "Temporary provider failure: %s",
+                    notification.id,
+                )
+
+                self._notifications.mark_failed(
+                    restaurant_id,
+                    notification.id,
+                    token,
+                    retryable=True,
+                    delivery_uncertain=False,
+                )
+
+            except (
+                ProviderRejectedError,
+                IntegrationDisabledError,
+            ):
+                logger.warning(
+                    "Notification rejected: %s",
+                    notification.id,
+                )
+
+                self._notifications.mark_failed(
+                    restaurant_id,
+                    notification.id,
+                    token,
+                    retryable=False,
+                    delivery_uncertain=False,
+                )
 
             except Exception:  # noqa: BLE001
                 logger.warning(

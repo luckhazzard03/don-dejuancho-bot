@@ -153,3 +153,13 @@ class EventRepository(ABC):
         limit: int = 100,
     ) -> int:
         """Recupera notificaciones con bloqueos vencidos."""
+
+    def apply_delivery_receipt(
+        self,
+        restaurant_id: UUID,
+        provider_message_id: str,
+        status: str,
+        timestamp: datetime,
+    ) -> bool:
+        """Actualiza la entrega confirmada por el proveedor."""
+        raise NotImplementedError

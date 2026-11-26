@@ -18,6 +18,7 @@ from app.domain.exceptions import (
     ValidationError,
 )
 from app.domain.interfaces.event_repository import EventRepository
+from app.integrations.whatsapp_receipt import WhatsAppReceipt
 from app.mappers.event_mapper import (
     AutomationEventMapper,
     EventMappingValidator,
@@ -27,6 +28,7 @@ from app.mappers.event_mapper import (
 from app.models.event import AutomationEvent as AutomationEventModel
 from app.models.event import MessageEvent as MessageEventModel
 from app.models.event import NotificationDelivery as NotificationDeliveryModel
+from app.services.delivery_status_policy import DeliveryStatusPolicy
 
 
 class SQLAlchemyEventRepository(EventRepository):
@@ -876,3 +878,52 @@ class SQLAlchemyEventRepository(EventRepository):
         self._flush()
 
         return len(models)
+
+    def apply_delivery_receipt(
+        self,
+        restaurant_id: UUID,
+        provider_message_id: str,
+        status: str,
+        timestamp: datetime,
+    ) -> bool:
+
+        EventMappingValidator.validate_key(
+            provider_message_id,
+            255,
+        )
+
+        self._validate_processing_date(timestamp)
+
+        statement = self._base_statement(
+            NotificationDeliveryModel,
+            restaurant_id,
+        ).where(
+            NotificationDeliveryModel.provider_message_id == provider_message_id,
+        )
+
+        statement = self._apply_lock(statement, True)
+
+        model = self._session.scalars(statement).one_or_none()
+
+        if model is None:
+            return False
+
+        notification = self._notification_mapper.to_domain(model)
+
+        receipt = WhatsAppReceipt(
+            provider_message_id=provider_message_id,
+            status=status,
+            timestamp=timestamp,
+        )
+
+        if not DeliveryStatusPolicy.apply(notification, receipt):
+            return False
+
+        self._notification_mapper.update_model(
+            notification,
+            model,
+        )
+
+        self._flush()
+
+        return True

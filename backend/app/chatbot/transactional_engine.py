@@ -131,8 +131,7 @@ class TransactionalChatbotEngine:
                 message_event_id=event.id,
                 aggregate_type="conversation",
                 aggregate_id=conversation.id,
-                status=EventStatus.COMPLETED,
-                processed_at=now,
+                status=EventStatus.PENDING,
                 payload={
                     "conversation_id": str(response.conversation_id),
                     "state": response.state.value,
