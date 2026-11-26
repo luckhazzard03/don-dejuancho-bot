@@ -1,0 +1,15 @@
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5434:5432"
+
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  n8n:
+    ports:
+      - "127.0.0.1:5679:5678"
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      WEBHOOK_URL: http://localhost:5679/

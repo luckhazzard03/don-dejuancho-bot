@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     whatsapp_verify_token: SecretStr
     whatsapp_app_secret: SecretStr = SecretStr("")
 
+    # Workers
+    worker_batch_size: int = Field(default=20, ge=1, le=100)
+    worker_poll_seconds: float = Field(default=2.0, gt=0, le=60)
+    worker_error_seconds: float = Field(default=10.0, gt=0, le=300)
+    worker_recovery_seconds: float = Field(default=60.0, ge=10, le=600)
+
     # Business
     business_name: str
     business_slug: str = "don-dejuancho"
