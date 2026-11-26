@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     auth,
     carts,
     categories,
+    chatbot,
     conversations,
     customers,
     events,
@@ -13,6 +14,7 @@ from app.api.v1.endpoints import (
     orders,
     payments,
     products,
+    webhooks,
 )
 
 api_router = APIRouter()
@@ -29,3 +31,5 @@ api_router.include_router(payments.router)
 api_router.include_router(conversations.router)
 api_router.include_router(events.router)
 api_router.include_router(notifications.router)
+api_router.include_router(webhooks.router)
+api_router.include_router(chatbot.router)

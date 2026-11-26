@@ -7,7 +7,7 @@ from app.services.order_notification_service import (
 from app.services.payment_notification_service import (
     PaymentNotificationService,
 )
-from app.workers.event_worker import EventWorker
+from app.workers.event_worker import EventHandler, EventWorker
 
 
 class WorkerFactory:
@@ -21,8 +21,12 @@ class WorkerFactory:
     def create_event_worker(
         uow: UnitOfWork,
         worker_id: str,
+        *,
+        message_handler: EventHandler | None = None,
     ) -> EventWorker:
-        messages = MessageProcessor(uow)
+        messages = (
+            message_handler if message_handler is not None else MessageProcessor(uow)
+        )
         orders = OrderNotificationService(uow)
         payments = PaymentNotificationService(uow)
 
