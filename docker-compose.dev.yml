@@ -12,4 +12,4 @@ services:
       - "127.0.0.1:5679:5678"
     environment:
       N8N_SECURE_COOKIE: "false"
-      WEBHOOK_URL: http://localhost:5679/
+      N8N_WEBHOOK_URL: http://localhost:5679/
