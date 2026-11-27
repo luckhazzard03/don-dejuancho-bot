@@ -69,7 +69,7 @@ se encuentran pendientes de validación integral.
 | Docker Engine | 29.9.2 |
 | Docker Desktop | 4.97.0 |
 | Docker Compose | 5.6.1 |
-| n8n | Pendiente de fijar versión estable |
+| n8n | 2.49.8 |
 | WhatsApp | Cloud API de Meta |
 
 Las dependencias de Python están fijadas en:
@@ -332,7 +332,7 @@ WHATSAPP_ENABLED=false
 | migrate | Migraciones Alembic | No aplica |
 | event-worker | Procesamiento de eventos | No aplica |
 | outbox-worker | Envío de notificaciones | No aplica |
-| n8n | Orquestación de automatizaciones | 5679 |
+| n8n | 2.49.8 |
 
 Los puertos de desarrollo se publican en localhost.
 
@@ -878,7 +878,7 @@ El despliegue definitivo todavía no ha sido realizado.
 | Usuario propietario | Registrado |
 | Event Worker | Pendiente de integración real |
 | Outbox Worker | Pendiente de integración real |
-| n8n | Pendiente de integración real |
+| n8n | 2.49.8 |
 | WhatsApp | Pendiente de integración real |
 | Datos comerciales | Pendientes de carga |
 | Pruebas comerciales | Pendientes |
