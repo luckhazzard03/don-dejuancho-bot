@@ -48,6 +48,66 @@ class CustomerService:
                 customer_id,
             )
 
+    def list_customers(
+        self,
+        restaurant_id: UUID,
+        *,
+        search: str | None = None,
+        active: bool | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[Customer], int]:
+        """Consulta clientes con filtros y paginacion."""
+
+        with self._uow:
+            self._ensure_restaurant(restaurant_id)
+
+            customers = self._uow.customers.list_by_restaurant(
+                restaurant_id,
+                active_only=False,
+                search=search,
+                active=active,
+                limit=limit,
+                offset=offset,
+            )
+
+            total = self._uow.customers.count_by_restaurant(
+                restaurant_id,
+                search=search,
+                active=active,
+            )
+
+            return customers, total
+
+    def get_customer_summary(
+        self,
+        restaurant_id: UUID,
+    ) -> dict[str, int]:
+        """Consulta indicadores generales de clientes."""
+
+        with self._uow:
+            self._ensure_restaurant(restaurant_id)
+
+            total = self._uow.customers.count_by_restaurant(
+                restaurant_id,
+            )
+
+            active = self._uow.customers.count_by_restaurant(
+                restaurant_id,
+                active=True,
+            )
+
+            inactive = self._uow.customers.count_by_restaurant(
+                restaurant_id,
+                active=False,
+            )
+
+            return {
+                "total_customers": total,
+                "active_customers": active,
+                "inactive_customers": inactive,
+            }
+
     def get_by_phone(
         self,
         restaurant_id: UUID,

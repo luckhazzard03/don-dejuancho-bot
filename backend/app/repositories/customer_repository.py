@@ -1,6 +1,7 @@
+import re
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.domain.entities.customer import Customer, CustomerAddress
@@ -147,6 +148,49 @@ class SQLAlchemyCustomerRepository(CustomerRepository):
         self._customer_mapper.update_model(entity, model)
         self._session.flush()
 
+    def _apply_customer_filters(
+        self,
+        statement,
+        *,
+        search: str | None = None,
+        active: bool | None = None,
+    ):
+        if active is not None:
+            statement = statement.where(
+                CustomerModel.active.is_(active),
+            )
+
+        if search:
+            search = search.strip()
+
+            if search:
+                conditions = [
+                    CustomerModel.full_name.icontains(
+                        search,
+                        autoescape=True,
+                    ),
+                ]
+
+                normalized_search = re.sub(
+                    r"[\\s().+-]",
+                    "",
+                    search,
+                )
+
+                if normalized_search.isdigit():
+                    conditions.append(
+                        CustomerModel.phone.contains(
+                            normalized_search,
+                            autoescape=True,
+                        )
+                    )
+
+                statement = statement.where(
+                    or_(*conditions),
+                )
+
+        return statement
+
     def list_by_restaurant(
         self,
         restaurant_id: UUID,
@@ -154,15 +198,21 @@ class SQLAlchemyCustomerRepository(CustomerRepository):
         active_only: bool = True,
         limit: int = 50,
         offset: int = 0,
+        search: str | None = None,
+        active: bool | None = None,
     ) -> list[Customer]:
         self._validate_pagination(limit, offset)
 
-        statement = self._customer_statement(restaurant_id)
+        effective_active = active
 
-        if active_only:
-            statement = statement.where(
-                CustomerModel.active.is_(True),
-            )
+        if effective_active is None and active_only:
+            effective_active = True
+
+        statement = self._apply_customer_filters(
+            self._customer_statement(restaurant_id),
+            search=search,
+            active=effective_active,
+        )
 
         statement = (
             statement.order_by(
@@ -176,6 +226,25 @@ class SQLAlchemyCustomerRepository(CustomerRepository):
         models = self._session.scalars(statement).all()
 
         return [self._customer_mapper.to_domain(model) for model in models]
+
+    def count_by_restaurant(
+        self,
+        restaurant_id: UUID,
+        *,
+        search: str | None = None,
+        active: bool | None = None,
+    ) -> int:
+        statement = select(func.count(CustomerModel.id)).where(
+            CustomerModel.restaurant_id == restaurant_id,
+        )
+
+        statement = self._apply_customer_filters(
+            statement,
+            search=search,
+            active=active,
+        )
+
+        return int(self._session.scalar(statement) or 0)
 
     def get_address_by_id(
         self,
