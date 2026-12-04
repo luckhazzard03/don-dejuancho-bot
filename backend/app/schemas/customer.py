@@ -76,3 +76,17 @@ class AddressResponse(ResponseSchema):
             is_default=entity.is_default,
             active=entity.active,
         )
+
+
+class CustomerListResponse(ResponseSchema):
+    items: list[CustomerResponse]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=500)
+    offset: int = Field(ge=0)
+    has_more: bool
+
+
+class CustomerSummaryResponse(ResponseSchema):
+    total_customers: int = Field(ge=0)
+    active_customers: int = Field(ge=0)
+    inactive_customers: int = Field(ge=0)

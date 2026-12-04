@@ -25,8 +25,20 @@ class CustomerRepository(BaseRepository[Customer]):
         active_only: bool = True,
         limit: int = 50,
         offset: int = 0,
+        search: str | None = None,
+        active: bool | None = None,
     ) -> list[Customer]:
         """Consulta los clientes del restaurante."""
+
+    @abstractmethod
+    def count_by_restaurant(
+        self,
+        restaurant_id: UUID,
+        *,
+        search: str | None = None,
+        active: bool | None = None,
+    ) -> int:
+        """Cuenta los clientes segun los filtros aplicados."""
 
     @abstractmethod
     def get_address_by_id(

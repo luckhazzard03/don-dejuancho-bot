@@ -13,8 +13,10 @@ from app.schemas.customer import (
     AddressResponse,
     CustomerCreate,
     CustomerEmailUpdate,
+    CustomerListResponse,
     CustomerNameUpdate,
     CustomerResponse,
+    CustomerSummaryResponse,
 )
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
@@ -30,6 +32,40 @@ CustomerCreator = Annotated[
 CustomerUpdater = Annotated[
     User, Depends(RequireStaffPermissions(Permission.CUSTOMER_UPDATE))
 ]
+
+
+@router.get("", response_model=CustomerListResponse)
+def list_customers(
+    user: CustomerReader,
+    service: CustomerServiceDep,
+    search: str | None = Query(default=None, max_length=150),
+    active: bool | None = None,
+    limit: int = Query(default=20, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    customers, total = service.list_customers(
+        user.restaurant_id,
+        search=search,
+        active=active,
+        limit=limit,
+        offset=offset,
+    )
+
+    return CustomerListResponse(
+        items=[CustomerResponse.from_entity(customer) for customer in customers],
+        total=total,
+        limit=limit,
+        offset=offset,
+        has_more=offset + len(customers) < total,
+    )
+
+
+@router.get("/summary", response_model=CustomerSummaryResponse)
+def get_customer_summary(
+    user: CustomerReader,
+    service: CustomerServiceDep,
+):
+    return CustomerSummaryResponse(**service.get_customer_summary(user.restaurant_id))
 
 
 @router.post("", response_model=CustomerResponse)
