@@ -451,3 +451,173 @@ class PaymentService:
     ) -> list[PaymentRefund]:
         payment = self.get_payment(restaurant_id, payment_id)
         return list(payment.refunds)
+
+    def list_admin_methods(
+        self,
+        restaurant_id: UUID,
+        user_id: UUID,
+        *,
+        active_only: bool = False,
+    ) -> list[PaymentMethod]:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.PAYMENT_METHOD_MANAGE,
+            )
+
+            return self._uow.payments.list_payment_methods(
+                restaurant_id,
+                active_only=active_only,
+            )
+
+    def get_method(
+        self,
+        restaurant_id: UUID,
+        method_id: UUID,
+        user_id: UUID,
+    ) -> PaymentMethod:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.PAYMENT_METHOD_MANAGE,
+            )
+
+            return self._get_method(
+                restaurant_id,
+                method_id,
+            )
+
+    def create_method(
+        self,
+        restaurant_id: UUID,
+        user_id: UUID,
+        *,
+        code: str,
+        name: str,
+        description: str | None = None,
+        instructions: str | None = None,
+        requires_reference: bool = False,
+        requires_receipt: bool = False,
+        account_number: str | None = None,
+        payment_key: str | None = None,
+        qr_reference: str | None = None,
+    ) -> PaymentMethod:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.PAYMENT_METHOD_MANAGE,
+            )
+
+            method = PaymentMethod(
+                id=uuid4(),
+                restaurant_id=restaurant_id,
+                code=code,
+                name=name,
+                description=description,
+                instructions=instructions,
+                requires_reference=requires_reference,
+                requires_receipt=requires_receipt,
+                account_number=account_number,
+                payment_key=payment_key,
+                qr_reference=qr_reference,
+                active=True,
+            )
+
+            existing = self._uow.payments.get_method_by_code(
+                restaurant_id,
+                method.code,
+            )
+
+            if existing is not None:
+                raise ConflictError(
+                    "El codigo del metodo de pago ya existe.",
+                    code="PAYMENT_METHOD_CODE_CONFLICT",
+                )
+
+            self._uow.payments.add_payment_method(method)
+            self._uow.commit()
+
+            return method
+
+    def update_method(
+        self,
+        restaurant_id: UUID,
+        method_id: UUID,
+        user_id: UUID,
+        *,
+        name: str,
+        description: str | None = None,
+        instructions: str | None = None,
+        requires_reference: bool = False,
+        requires_receipt: bool = False,
+        account_number: str | None = None,
+        payment_key: str | None = None,
+        qr_reference: str | None = None,
+    ) -> PaymentMethod:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.PAYMENT_METHOD_MANAGE,
+            )
+
+            current = self._get_method(
+                restaurant_id,
+                method_id,
+            )
+
+            method = PaymentMethod(
+                id=current.id,
+                restaurant_id=current.restaurant_id,
+                code=current.code,
+                name=name,
+                description=description,
+                instructions=instructions,
+                requires_reference=requires_reference,
+                requires_receipt=requires_receipt,
+                account_number=account_number,
+                payment_key=payment_key,
+                qr_reference=qr_reference,
+                active=current.active,
+            )
+
+            self._uow.payments.update_payment_method(method)
+            self._uow.commit()
+
+            return method
+
+    def set_method_active(
+        self,
+        restaurant_id: UUID,
+        method_id: UUID,
+        user_id: UUID,
+        *,
+        active: bool,
+    ) -> PaymentMethod:
+        with self._uow:
+            self._authorize(
+                restaurant_id,
+                user_id,
+                Permission.PAYMENT_METHOD_MANAGE,
+            )
+
+            method = self._get_method(
+                restaurant_id,
+                method_id,
+            )
+
+            if method.active == active:
+                return method
+
+            if active:
+                method.activate()
+            else:
+                method.deactivate()
+
+            self._uow.payments.update_payment_method(method)
+            self._uow.commit()
+
+            return method

@@ -1,9 +1,10 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from app.domain.entities.payment import (
     Payment,
     PaymentMethod,
+    PaymentMethodSnapshot,
     PaymentRefund,
 )
 from app.domain.enums.payment_status import PaymentStatus
@@ -41,6 +42,9 @@ class PaymentMethodMapper(BaseMapper[PaymentMethod, PaymentMethodModel]):
             requires_reference=model.requires_reference,
             requires_receipt=model.requires_receipt,
             active=model.active,
+            account_number=model.account_number,
+            payment_key=model.payment_key,
+            qr_reference=model.qr_reference,
         )
 
     def to_model(
@@ -69,6 +73,9 @@ class PaymentMethodMapper(BaseMapper[PaymentMethod, PaymentMethodModel]):
         model.requires_reference = entity.requires_reference
         model.requires_receipt = entity.requires_receipt
         model.active = entity.active
+        model.account_number = entity.account_number
+        model.payment_key = entity.payment_key
+        model.qr_reference = entity.qr_reference
 
         return model
 
@@ -189,6 +196,11 @@ class PaymentMapper:
             failure_reason=model.failure_reason,
             notes=model.notes,
             _refunds=domain_refunds,
+            payment_method_snapshot=(
+                PaymentMethodSnapshot(**model.payment_method_snapshot)
+                if model.payment_method_snapshot is not None
+                else None
+            ),
         )
 
     def to_model(
@@ -216,6 +228,11 @@ class PaymentMapper:
             confirmed_at=entity.confirmed_at,
             failure_reason=entity.failure_reason,
             notes=entity.notes,
+            payment_method_snapshot=(
+                asdict(entity.payment_method_snapshot)
+                if entity.payment_method_snapshot is not None
+                else None
+            ),
         )
 
         return PaymentPersistenceData(
@@ -242,6 +259,17 @@ class PaymentMapper:
             or entity.amount.currency != model.currency
         ):
             raise ValidationError("No se puede modificar el importe original.")
+
+        snapshot = (
+            asdict(entity.payment_method_snapshot)
+            if entity.payment_method_snapshot is not None
+            else None
+        )
+
+        if snapshot != model.payment_method_snapshot:
+            raise ValidationError(
+                "No se pueden modificar las condiciones originales del pago."
+            )
 
         received_amount = (
             entity.received_amount.amount

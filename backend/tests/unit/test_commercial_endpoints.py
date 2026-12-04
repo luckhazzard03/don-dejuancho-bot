@@ -451,3 +451,193 @@ def test_commercial_openapi(client):
     assert "/api/v1/orders" in paths
     assert "/api/v1/payment-methods" in paths
     assert "/api/v1/payments/{payment_id}/refunds" in paths
+
+
+def test_admin_list_payment_methods(client, user, method, payment_service):
+    payment_service.list_admin_methods.return_value = [method]
+
+    response = client.get("/api/v1/payment-methods/admin")
+
+    assert response.status_code == 200
+    assert response.json()[0]["code"] == method.code
+
+    payment_service.list_admin_methods.assert_called_once_with(
+        user.restaurant_id,
+        user.id,
+        active_only=False,
+    )
+
+
+def test_admin_list_active_payment_methods(client, user, method, payment_service):
+    payment_service.list_admin_methods.return_value = [method]
+
+    response = client.get(
+        "/api/v1/payment-methods/admin",
+        params={"active_only": True},
+    )
+
+    assert response.status_code == 200
+
+    payment_service.list_admin_methods.assert_called_once_with(
+        user.restaurant_id,
+        user.id,
+        active_only=True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [("nequi", "Nequi"), ("daviplata", "Daviplata")],
+)
+def test_admin_create_payment_method(client, user, payment_service, code, name):
+    method = PaymentMethod(
+        id=uuid4(),
+        restaurant_id=user.restaurant_id,
+        code=code,
+        name=name,
+        instructions="Numero de prueba",
+        requires_reference=True,
+        requires_receipt=True,
+    )
+
+    payment_service.create_method.return_value = method
+
+    payload = {
+        "account_number": None,
+        "payment_key": None,
+        "qr_reference": None,
+        "code": code,
+        "name": name,
+        "description": None,
+        "instructions": "Numero de prueba",
+        "requires_reference": True,
+        "requires_receipt": True,
+    }
+
+    response = client.post(
+        "/api/v1/payment-methods",
+        json=payload,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["code"] == code
+    assert response.json()["active"] is True
+
+    payment_service.create_method.assert_called_once_with(
+        user.restaurant_id,
+        user.id,
+        **payload,
+    )
+
+
+@pytest.mark.parametrize("code", ["", "invalid code", "a" * 51])
+def test_admin_invalid_payment_method_code(client, payment_service, code):
+    response = client.post(
+        "/api/v1/payment-methods",
+        json={"code": code, "name": "Prueba"},
+    )
+
+    assert response.status_code == 422
+    payment_service.create_method.assert_not_called()
+
+
+def test_admin_get_payment_method(client, user, method, payment_service):
+    payment_service.get_method.return_value = method
+
+    response = client.get(f"/api/v1/payment-methods/{method.id}")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(method.id)
+
+    payment_service.get_method.assert_called_once_with(
+        user.restaurant_id,
+        method.id,
+        user.id,
+    )
+
+
+def test_admin_update_payment_method(client, user, method, payment_service):
+    method.name = "Efectivo actualizado"
+    method.instructions = "Pagar al recibir"
+
+    payment_service.update_method.return_value = method
+
+    payload = {
+        "account_number": None,
+        "payment_key": None,
+        "qr_reference": None,
+        "name": method.name,
+        "description": None,
+        "instructions": method.instructions,
+        "requires_reference": False,
+        "requires_receipt": False,
+    }
+
+    response = client.patch(
+        f"/api/v1/payment-methods/{method.id}",
+        json=payload,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["instructions"] == "Pagar al recibir"
+
+    payment_service.update_method.assert_called_once_with(
+        user.restaurant_id,
+        method.id,
+        user.id,
+        **payload,
+    )
+
+
+@pytest.mark.parametrize(
+    ("action", "active"),
+    [("activate", True), ("deactivate", False)],
+)
+def test_admin_change_payment_method_status(
+    client, user, method, payment_service, action, active
+):
+    method.active = active
+    payment_service.set_method_active.return_value = method
+
+    response = client.patch(f"/api/v1/payment-methods/{method.id}/{action}")
+
+    assert response.status_code == 200
+    assert response.json()["active"] is active
+
+    payment_service.set_method_active.assert_called_once_with(
+        user.restaurant_id,
+        method.id,
+        user.id,
+        active=active,
+    )
+
+
+def test_admin_payment_methods_permission_denied(client, user, payment_service):
+    user.role = UserRole.KITCHEN
+
+    response = client.get("/api/v1/payment-methods/admin")
+
+    assert response.status_code == 403
+    payment_service.list_admin_methods.assert_not_called()
+
+
+def test_admin_create_payment_method_permission_denied(client, user, payment_service):
+    user.role = UserRole.KITCHEN
+
+    response = client.post(
+        "/api/v1/payment-methods",
+        json={"code": "nequi", "name": "Nequi"},
+    )
+
+    assert response.status_code == 403
+    payment_service.create_method.assert_not_called()
+
+
+def test_operational_payment_methods_contract(client, user, method, payment_service):
+    response = client.get("/api/v1/payment-methods")
+
+    assert response.status_code == 200
+    assert response.json()[0]["code"] == method.code
+
+    payment_service.list_methods.assert_called_once_with(user.restaurant_id)
+    payment_service.list_admin_methods.assert_not_called()
