@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -91,6 +92,21 @@ class PaymentMethod(
         default=False,
         server_default="false",
         nullable=False,
+    )
+
+    account_number: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    payment_key: Mapped[str | None] = mapped_column(
+        String(150),
+        nullable=True,
+    )
+
+    qr_reference: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
     )
 
     def __repr__(self) -> str:
@@ -239,6 +255,11 @@ class Payment(UUIDMixin, TimestampMixin, Base):
 
     notes: Mapped[str | None] = mapped_column(
         Text,
+        nullable=True,
+    )
+
+    payment_method_snapshot: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True),
         nullable=True,
     )
 

@@ -26,6 +26,9 @@ class PaymentMethod:
     requires_reference: bool = False
     requires_receipt: bool = False
     active: bool = True
+    account_number: str | None = None
+    payment_key: str | None = None
+    qr_reference: str | None = None
 
     def __post_init__(self) -> None:
         self.code = self.code.strip().lower()
@@ -59,6 +62,40 @@ class PaymentMethod:
                 "El metodo de pago no esta habilitado.",
                 code="PAYMENT_METHOD_INACTIVE",
             )
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentMethodSnapshot:
+    """Condiciones originales del metodo de pago."""
+
+    code: str
+    name: str
+    instructions: str | None
+    requires_reference: bool
+    requires_receipt: bool
+    account_number: str | None = None
+    payment_key: str | None = None
+    qr_reference: str | None = None
+
+    @classmethod
+    def from_method(
+        cls,
+        method: PaymentMethod,
+    ) -> "PaymentMethodSnapshot":
+        return cls(
+            code=method.code,
+            name=method.name,
+            instructions=method.instructions,
+            requires_reference=method.requires_reference,
+            requires_receipt=method.requires_receipt,
+            account_number=method.account_number,
+            payment_key=method.payment_key,
+            qr_reference=method.qr_reference,
+        )
+
+    @property
+    def is_cash(self) -> bool:
+        return self.code == "cash"
 
 
 @dataclass(slots=True)
@@ -179,6 +216,8 @@ class Payment:
         repr=False,
     )
 
+    payment_method_snapshot: PaymentMethodSnapshot | None = None
+
     def __post_init__(self) -> None:
         self._refunds = list(self._refunds)
 
@@ -281,6 +320,7 @@ class Payment:
             restaurant_id=restaurant_id,
             order_id=order_id,
             payment_method_id=method.id,
+            payment_method_snapshot=PaymentMethodSnapshot.from_method(method),
             amount=amount,
             idempotency_key=idempotency_key,
         )
@@ -415,13 +455,15 @@ class Payment:
         if receipt_reference is not None:
             receipt_reference = receipt_reference.strip()
 
-        if method.requires_reference and not transaction_reference:
+        conditions = self.payment_method_snapshot or method
+
+        if conditions.requires_reference and not transaction_reference:
             raise ValidationError(
                 "Se requiere referencia de transaccion.",
                 field="transaction_reference",
             )
 
-        if method.requires_receipt and not receipt_reference:
+        if conditions.requires_receipt and not receipt_reference:
             raise ValidationError(
                 "Se requiere comprobante de pago.",
                 field="receipt_reference",
@@ -429,7 +471,7 @@ class Payment:
 
         change = Money.zero()
 
-        if method.is_cash:
+        if conditions.is_cash:
             if not isinstance(received_amount, Money):
                 raise ValidationError(
                     "Debe indicar el efectivo recibido.",

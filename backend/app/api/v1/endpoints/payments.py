@@ -11,7 +11,9 @@ from app.domain.value_objects import Money
 from app.schemas.commercial import (
     PaymentConfirm,
     PaymentCreate,
+    PaymentMethodCreate,
     PaymentMethodResponse,
+    PaymentMethodUpdate,
     PaymentResponse,
     ReasonRequest,
     RefundConfirm,
@@ -24,6 +26,12 @@ router = APIRouter(tags=["Payments"])
 MethodReader = Annotated[
     User, Depends(RequireStaffPermissions(Permission.PAYMENT_METHOD_READ))
 ]
+
+MethodManager = Annotated[
+    User,
+    Depends(RequireStaffPermissions(Permission.PAYMENT_METHOD_MANAGE)),
+]
+
 
 PaymentReader = Annotated[
     User, Depends(RequireStaffPermissions(Permission.PAYMENT_READ))
@@ -220,4 +228,105 @@ def cancel_refund(
         payment_id,
         refund_id,
         user.id,
+    )
+
+
+@router.get(
+    "/payment-methods/admin",
+    response_model=list[PaymentMethodResponse],
+)
+def list_admin_methods(
+    user: MethodManager,
+    service: PaymentServiceDep,
+    active_only: bool = False,
+):
+    return service.list_admin_methods(
+        user.restaurant_id,
+        user.id,
+        active_only=active_only,
+    )
+
+
+@router.post(
+    "/payment-methods",
+    response_model=PaymentMethodResponse,
+    status_code=201,
+)
+def create_method(
+    payload: PaymentMethodCreate,
+    user: MethodManager,
+    service: PaymentServiceDep,
+):
+    return service.create_method(
+        user.restaurant_id,
+        user.id,
+        **payload.model_dump(),
+    )
+
+
+@router.get(
+    "/payment-methods/{method_id}",
+    response_model=PaymentMethodResponse,
+)
+def get_method(
+    method_id: UUID,
+    user: MethodManager,
+    service: PaymentServiceDep,
+):
+    return service.get_method(
+        user.restaurant_id,
+        method_id,
+        user.id,
+    )
+
+
+@router.patch(
+    "/payment-methods/{method_id}",
+    response_model=PaymentMethodResponse,
+)
+def update_method(
+    method_id: UUID,
+    payload: PaymentMethodUpdate,
+    user: MethodManager,
+    service: PaymentServiceDep,
+):
+    return service.update_method(
+        user.restaurant_id,
+        method_id,
+        user.id,
+        **payload.model_dump(),
+    )
+
+
+@router.patch(
+    "/payment-methods/{method_id}/activate",
+    response_model=PaymentMethodResponse,
+)
+def activate_method(
+    method_id: UUID,
+    user: MethodManager,
+    service: PaymentServiceDep,
+):
+    return service.set_method_active(
+        user.restaurant_id,
+        method_id,
+        user.id,
+        active=True,
+    )
+
+
+@router.patch(
+    "/payment-methods/{method_id}/deactivate",
+    response_model=PaymentMethodResponse,
+)
+def deactivate_method(
+    method_id: UUID,
+    user: MethodManager,
+    service: PaymentServiceDep,
+):
+    return service.set_method_active(
+        user.restaurant_id,
+        method_id,
+        user.id,
+        active=False,
     )

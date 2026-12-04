@@ -386,3 +386,229 @@ def test_refund_flow(context):
     assert result.is_confirmed
     assert payment.status == PaymentStatus.PARTIALLY_REFUNDED
     assert payment.net_paid_amount == Money(20000)
+
+
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [("NEQUI", "Nequi"), ("DAVIPLATA", "Daviplata")],
+)
+def test_admin_create_payment_method(context, code, name):
+    uow, rid, _, _, user, _, _ = context
+
+    uow.payments.get_method_by_code.return_value = None
+
+    result = PaymentService(uow).create_method(
+        rid,
+        user.id,
+        code=code,
+        name=name,
+        instructions="Numero de prueba",
+        requires_reference=True,
+        requires_receipt=True,
+    )
+
+    assert result.restaurant_id == rid
+    assert result.code == code.lower()
+    assert result.name == name
+    assert result.active is True
+    assert result.requires_reference is True
+    assert result.requires_receipt is True
+
+    uow.payments.add_payment_method.assert_called_once_with(result)
+    uow.commit.assert_called_once()
+
+
+def test_admin_duplicate_payment_method(context):
+    uow, rid, _, _, user, method, _ = context
+
+    uow.payments.get_method_by_code.return_value = method
+
+    with pytest.raises(ConflictError):
+        PaymentService(uow).create_method(
+            rid,
+            user.id,
+            code=method.code,
+            name="Metodo duplicado",
+        )
+
+    uow.payments.add_payment_method.assert_not_called()
+    uow.commit.assert_not_called()
+
+
+def test_admin_update_payment_method(context):
+    uow, rid, _, _, user, method, _ = context
+
+    result = PaymentService(uow).update_method(
+        rid,
+        method.id,
+        user.id,
+        name="Efectivo actualizado",
+        description="Pago presencial",
+        instructions="Pagar al recibir",
+        requires_reference=False,
+        requires_receipt=False,
+    )
+
+    assert result.id == method.id
+    assert result.restaurant_id == rid
+    assert result.code == method.code
+    assert result.name == "Efectivo actualizado"
+    assert result.instructions == "Pagar al recibir"
+    assert result.active == method.active
+
+    uow.payments.update_payment_method.assert_called_once_with(result)
+    uow.commit.assert_called_once()
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_admin_change_payment_method_status(context, active):
+    uow, rid, _, _, user, method, _ = context
+
+    method.active = not active
+
+    result = PaymentService(uow).set_method_active(
+        rid,
+        method.id,
+        user.id,
+        active=active,
+    )
+
+    assert result.active is active
+
+    uow.payments.update_payment_method.assert_called_once_with(result)
+    uow.commit.assert_called_once()
+
+
+def test_admin_payment_method_status_idempotency(context):
+    uow, rid, _, _, user, method, _ = context
+
+    result = PaymentService(uow).set_method_active(
+        rid,
+        method.id,
+        user.id,
+        active=True,
+    )
+
+    assert result.active is True
+
+    uow.payments.update_payment_method.assert_not_called()
+    uow.commit.assert_not_called()
+
+
+def test_admin_list_all_payment_methods(context):
+    uow, rid, _, _, user, method, _ = context
+
+    inactive = PaymentMethod(
+        id=uuid4(),
+        restaurant_id=rid,
+        code="nequi",
+        name="Nequi",
+        active=False,
+    )
+
+    uow.payments.list_payment_methods.return_value = [
+        method,
+        inactive,
+    ]
+
+    result = PaymentService(uow).list_admin_methods(
+        rid,
+        user.id,
+    )
+
+    assert len(result) == 2
+    assert any(not item.active for item in result)
+
+    uow.payments.list_payment_methods.assert_called_once_with(
+        rid,
+        active_only=False,
+    )
+
+
+def test_operational_payment_methods_remain_active_only(context):
+    uow, rid, _, _, _, method, _ = context
+
+    uow.payments.list_payment_methods.return_value = [method]
+
+    result = PaymentService(uow).list_methods(rid)
+
+    assert result == [method]
+
+    uow.payments.list_payment_methods.assert_called_once_with(
+        rid,
+        active_only=True,
+    )
+
+
+def test_admin_payment_method_permission_denied(context):
+    uow, rid, _, _, user, _, _ = context
+
+    user.role = UserRole.KITCHEN
+
+    with pytest.raises(AuthorizationError):
+        PaymentService(uow).create_method(
+            rid,
+            user.id,
+            code="nequi",
+            name="Nequi",
+        )
+
+    uow.payments.add_payment_method.assert_not_called()
+    uow.commit.assert_not_called()
+
+
+def test_admin_payment_method_other_restaurant(context):
+    from app.domain.exceptions import NotFoundError
+
+    uow, rid, _, _, user, _, _ = context
+
+    foreign_method_id = uuid4()
+
+    uow.payments.get_payment_method.return_value = None
+
+    with pytest.raises(NotFoundError):
+        PaymentService(uow).get_method(
+            rid,
+            foreign_method_id,
+            user.id,
+        )
+
+    uow.payments.get_payment_method.assert_called_once_with(
+        rid,
+        foreign_method_id,
+    )
+
+
+def test_inactive_method_rejects_new_payment(context):
+    uow, rid, _, _, user, method, _ = context
+
+    order = create_order(context)
+    method.deactivate()
+
+    with pytest.raises(ConflictError):
+        PaymentService(uow).register_payment(
+            rid,
+            order.id,
+            method.id,
+            Money(30000),
+            "inactive-method-test",
+            user.id,
+        )
+
+    uow.payments.add.assert_not_called()
+
+
+def test_pending_payment_survives_method_deactivation(context):
+    uow, rid, _, _, user, method, _ = context
+
+    payment = create_payment(context)
+    method.deactivate()
+
+    result = PaymentService(uow).confirm_payment(
+        rid,
+        payment.id,
+        user.id,
+        received_amount=Money(30000),
+    )
+
+    assert result.status == PaymentStatus.CONFIRMED

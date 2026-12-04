@@ -26,7 +26,13 @@ def test_initial_migration():
     config = Config(str(BACKEND / "alembic.ini"))
     scripts = ScriptDirectory.from_config(config)
 
-    assert scripts.get_heads() == ["0001_initial_schema"]
+    assert scripts.get_heads() == ["0002_payment_method_snapshot"]
+
+    initial = scripts.get_revision("0001_initial_schema")
+    snapshot = scripts.get_revision("0002_payment_method_snapshot")
+
+    assert initial.down_revision is None
+    assert snapshot.down_revision == initial.revision
 
 
 def test_generated_sql():

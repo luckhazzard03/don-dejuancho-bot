@@ -171,6 +171,10 @@ class PaymentMethodResponse(ResponseSchema):
     requires_receipt: bool
     active: bool
 
+    account_number: str | None = Field(default=None, max_length=100)
+    payment_key: str | None = Field(default=None, max_length=150)
+    qr_reference: str | None = Field(default=None, max_length=500)
+
 
 class PaymentCreate(RequestSchema):
     method_id: UUID
@@ -220,3 +224,23 @@ class PaymentResponse(ResponseSchema):
     refunded_amount: MoneyOutput
     net_paid_amount: MoneyOutput
     refundable_amount: MoneyOutput
+
+
+class PaymentMethodUpdate(RequestSchema):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=1000)
+    instructions: str | None = Field(default=None, max_length=2000)
+    requires_reference: bool = False
+    requires_receipt: bool = False
+
+    account_number: str | None = Field(default=None, max_length=100)
+    payment_key: str | None = Field(default=None, max_length=150)
+    qr_reference: str | None = Field(default=None, max_length=500)
+
+
+class PaymentMethodCreate(PaymentMethodUpdate):
+    code: str = Field(
+        min_length=1,
+        max_length=50,
+        pattern=r"^[a-zA-Z0-9_-]+$",
+    )
