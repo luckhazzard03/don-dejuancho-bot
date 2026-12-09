@@ -30,6 +30,7 @@ from app.models.payment import (
 from app.models.product import Product
 from app.models.restaurant import Restaurant
 from app.models.role import Role
+from app.models.tenant import Tenant
 from app.models.user import User
 
 __all__ = [
@@ -56,5 +57,6 @@ __all__ = [
     "ProductModifierGroup",
     "Restaurant",
     "Role",
+    "Tenant",
     "User",
 ]

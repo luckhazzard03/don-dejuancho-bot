@@ -17,6 +17,7 @@ class RestaurantMapper(BaseMapper[Restaurant, RestaurantModel]):
             timezone=model.timezone,
             currency=model.currency,
             active=model.active,
+            tenant_id=model.tenant_id,
         )
 
     def to_model(self, entity: Restaurant) -> RestaurantModel:
@@ -37,5 +38,8 @@ class RestaurantMapper(BaseMapper[Restaurant, RestaurantModel]):
         model.timezone = entity.timezone
         model.currency = entity.currency
         model.active = entity.active
+
+        if entity.tenant_id is not None:
+            model.tenant_id = entity.tenant_id
 
         return model

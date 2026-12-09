@@ -16,6 +16,7 @@ class Restaurant:
     timezone: str = "America/Bogota"
     currency: str = "COP"
     active: bool = True
+    tenant_id: UUID | None = None
 
     def __post_init__(self) -> None:
         self.name = self.name.strip()
