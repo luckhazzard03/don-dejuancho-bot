@@ -17,6 +17,7 @@ from app.services.modifier_service import ModifierService
 from app.services.notification_service import NotificationService
 from app.services.order_service import OrderService
 from app.services.payment_service import PaymentService
+from app.services.tenant_service import TenantService
 
 
 @lru_cache(maxsize=1)
@@ -108,4 +109,16 @@ EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 
 NotificationServiceDep = Annotated[
     NotificationService, Depends(get_notification_service)
+]
+
+
+
+def get_tenant_service(
+    uow: UnitOfWorkDep,
+) -> TenantService:
+    return TenantService(uow)
+
+
+TenantServiceDep = Annotated[
+    TenantService, Depends(get_tenant_service)
 ]

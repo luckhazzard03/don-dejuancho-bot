@@ -85,3 +85,51 @@ class SQLAlchemyRestaurantRepository(RestaurantRepository):
 
         self._mapper.update_model(restaurant, model)
         self._session.flush()
+
+    def list_by_tenant(
+        self,
+        tenant_id: UUID,
+        *,
+        active_only: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> list[Restaurant]:
+        if offset < 0 or not 1 <= limit <= 100:
+            raise ValidationError("Paginacion invalida.")
+
+        statement = select(RestaurantModel).where(
+            RestaurantModel.tenant_id == tenant_id,
+        )
+
+        if active_only:
+            statement = statement.where(
+                RestaurantModel.active.is_(True),
+            )
+
+        statement = (
+            statement
+            .order_by(RestaurantModel.name, RestaurantModel.id)
+            .offset(offset)
+            .limit(limit)
+        )
+
+        models = self._session.scalars(statement).all()
+
+        return [
+            self._mapper.to_domain(model)
+            for model in models
+        ]
+
+    def create(self, restaurant: Restaurant) -> Restaurant:
+        if restaurant.tenant_id is None:
+            raise ValidationError(
+                "La sucursal debe pertenecer a un comercio.",
+                field="tenant_id",
+            )
+
+        model = self._mapper.to_model(restaurant)
+
+        self._session.add(model)
+        self._session.flush()
+
+        return self._mapper.to_domain(model)

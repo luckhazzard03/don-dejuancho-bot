@@ -27,3 +27,18 @@ class RestaurantRepository(ABC):
         restaurant: Restaurant,
     ) -> None:
         """Actualiza la configuracion del restaurante."""
+
+    def list_by_tenant(
+        self,
+        tenant_id: UUID,
+        *,
+        active_only: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> list[Restaurant]:
+        """Consulta las sucursales de un comercio."""
+        raise NotImplementedError
+
+    def create(self, restaurant: Restaurant) -> Restaurant:
+        """Registra una sucursal."""
+        raise NotImplementedError

@@ -8,6 +8,7 @@ from app.repositories.order_repository import SQLAlchemyOrderRepository
 from app.repositories.payment_repository import SQLAlchemyPaymentRepository
 from app.repositories.product_repository import SQLAlchemyProductRepository
 from app.repositories.restaurant_repository import SQLAlchemyRestaurantRepository
+from app.repositories.tenant_repository import SQLAlchemyTenantRepository
 from app.repositories.user_repository import SQLAlchemyUserRepository
 
 __all__ = [
@@ -21,5 +22,6 @@ __all__ = [
     "SQLAlchemyPaymentRepository",
     "SQLAlchemyProductRepository",
     "SQLAlchemyRestaurantRepository",
+    "SQLAlchemyTenantRepository",
     "SQLAlchemyUserRepository",
 ]

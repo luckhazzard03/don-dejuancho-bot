@@ -12,12 +12,14 @@ from app.domain.interfaces.order_repository import OrderRepository
 from app.domain.interfaces.payment_repository import PaymentRepository
 from app.domain.interfaces.product_repository import ProductRepository
 from app.domain.interfaces.restaurant_repository import RestaurantRepository
+from app.domain.interfaces.tenant_repository import TenantRepository
 from app.domain.interfaces.user_repository import UserRepository
 
 
 class UnitOfWork(ABC):
     """Contrato de transacciones de negocio."""
 
+    tenants: TenantRepository
     restaurants: RestaurantRepository
     categories: CategoryRepository
     products: ProductRepository

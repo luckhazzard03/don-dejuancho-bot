@@ -16,6 +16,7 @@ from app.repositories import (
     SQLAlchemyPaymentRepository,
     SQLAlchemyProductRepository,
     SQLAlchemyRestaurantRepository,
+    SQLAlchemyTenantRepository,
     SQLAlchemyUserRepository,
 )
 
@@ -49,6 +50,7 @@ class SQLAlchemyUnitOfWork(UnitOfWork):
         self._finished = False
 
         try:
+            self.tenants = SQLAlchemyTenantRepository(session)
             self.restaurants = SQLAlchemyRestaurantRepository(session)
             self.categories = SQLAlchemyCategoryRepository(session)
             self.products = SQLAlchemyProductRepository(session)
@@ -113,6 +115,7 @@ class SQLAlchemyUnitOfWork(UnitOfWork):
                 self._finished = True
 
                 for name in (
+                    "tenants",
                     "restaurants",
                     "categories",
                     "products",
